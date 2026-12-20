@@ -147,17 +147,30 @@ The most important specification fields are:
 
 ### S1 equal-share baseline on Oxford ARC/HTC
 
-For this baseline, the only required release asset is
-`experiment_instances.tar.zst` from `data-v1` (approximately 244 MB).
-Download it and extract it from the repository root as described above.
+**1. Clone and download the data (on your own machine).**
+
+Install Git, `curl`, `zstd` and `rsync` if needed. Then run:
+
+```bash
+git clone https://github.com/dzikipapiez/mapf-sofai.git
+cd mapf-sofai
+curl -fL -o /tmp/mapf-experiment-instances.tar.zst \
+  https://github.com/dzikipapiez/mapf-sofai/releases/download/data-v1/experiment_instances.tar.zst
+zstd -dc /tmp/mapf-experiment-instances.tar.zst | tar -xf -
+```
+
+The [instance archive](https://github.com/dzikipapiez/mapf-sofai/releases/tag/data-v1)
+is approximately 244 MB and contains the maps, scenarios and manifests.
 The training CSVs, saved models and existing system results are unnecessary.
+
+**2. Transfer the repository to HTC.**
 
 Transfer the source and extracted `datasets/` directory to your own ARC
 project directory. Exclude `.venv`, `build`, and `build-*` directories from
 rsync: the Python environment and native binaries must be built on ARC.
 
-For example, from a clean clone on your own machine after extracting the
-instance archive (replace `USERNAME` and `PROJECT_DIR`):
+From the repository root, replace `USERNAME` and `PROJECT_DIR` with your
+ARC username and existing writable project directory:
 
 ```bash
 rsync -av --exclude='.git/' --exclude='.venv/' --exclude='build/' \
@@ -165,7 +178,16 @@ rsync -av --exclude='.git/' --exclude='.venv/' --exclude='build/' \
   USERNAME@htc-login.arc.ox.ac.uk:PROJECT_DIR/mapf_anytime/
 ```
 
-On the HTC login node, from the transferred repository root:
+**3. Build and launch on HTC.**
+
+Connect via SSH and enter the transferred repository:
+
+```bash
+ssh USERNAME@htc-login.arc.ox.ac.uk
+cd PROJECT_DIR/mapf_anytime
+```
+
+Build the environment and native solvers on HTC, then submit:
 
 ```bash
 module purge
@@ -185,7 +207,11 @@ The launcher prepares and checks both datasets before submitting two arrays of
 8 GB, Cascade Lake, 12-hour wall-time limit, node-local input staging).
 Each dataset has 300 instances, 30 budgets and three repetitions, with the
 same instance order and seed as the original system experiments.
-The launcher prints both job IDs. Once both arrays finish, run:
+The launcher prints both job IDs. Monitor the arrays with `squeue -u "$USER"`.
+
+**4. Collect the results.**
+
+Once both arrays finish, from the HTC repository root (with `.venv` active), run:
 
 ```bash
 for dataset in movingai pogema; do
@@ -196,6 +222,15 @@ done
 
 Check that each aggregation reports 27,000 rows and no missing tasks. Keep
 the two `results.csv` files, which contain three repetitions of each budget.
+From your own machine, copy the two aggregate CSVs back using distinct names:
+
+```bash
+for dataset in movingai pogema; do
+  rsync -av "USERNAME@htc-login.arc.ox.ac.uk:PROJECT_DIR/mapf_anytime/metacognitive_experiments/equal_share_arc/$dataset/results.csv" \
+    "equal_share_${dataset}_results.csv"
+done
+```
+
 If an array has failed tasks, resubmit those indices using the existing plan,
 for example `sbatch --array=12,34 scripts/slurm/experiment.slurm
 metacognitive_experiments/equal_share_arc/movingai` (on one shell line).
