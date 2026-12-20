@@ -1,0 +1,26 @@
+{
+  "dataset": "../datasets/pogema_final.csv",
+  "instance_list": "../datasets/pogema/instance_sets/random_300_solved.txt",
+  "repetitions": 3,
+  "seed": 1729,
+  "metacognitive_modules": [
+    {
+      "name": "learnable_fixed",
+      "prepare": {"split_seed": 42, "neighborhood_size": 4},
+      "runs": [
+        {"budget": 800}, {"budget": 1000}, {"budget": 1200},
+        {"budget": 1400}, {"budget": 1600}, {"budget": 1800},
+        {"budget": 2000}
+      ]
+    },
+    {
+      "name": "learnable",
+      "prepare": {"split_seed": 42},
+      "runs": [
+        {"budget": 800}, {"budget": 1000}, {"budget": 1200},
+        {"budget": 1400}, {"budget": 1600}, {"budget": 1800},
+        {"budget": 2000}
+      ]
+    }
+  ]
+}

@@ -35,6 +35,7 @@ metacognitive_experiments/*
 !metacognitive_experiments/example_movingai_experiment.json
 !metacognitive_experiments/equal_share_movingai.json
 !metacognitive_experiments/equal_share_pogema.json
+!metacognitive_experiments/pogema_learned_rerun.json
 benchmark_runs/
 release_assets/
 results/

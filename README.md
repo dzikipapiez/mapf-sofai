@@ -235,6 +235,51 @@ If an array has failed tasks, resubmit those indices using the existing plan,
 for example `sbatch --array=12,34 scripts/slurm/experiment.slurm
 metacognitive_experiments/equal_share_arc/movingai` (on one shell line).
 
+### POGEMA learned-policy rerun (800-2000 seconds)
+
+After the setup above, run META (`learnable_fixed`) and META+NS (`learnable`)
+on the original 300 POGEMA instances, for budgets 800, 1000, 1200, 1400,
+1600, 1800 and 2000 seconds. Each budget has three repetitions (42 tasks).
+Model preparation retrains with the original split seed, excluding the
+evaluation instances from training.
+
+On your own machine, from the repository root, download the additional
+POGEMA training dataset and transfer it to HTC:
+
+```bash
+curl -fL -o /tmp/mapf-pogema-final.csv.zst \
+  https://github.com/dzikipapiez/mapf-sofai/releases/download/data-v1/pogema_final.csv.zst
+zstd -d /tmp/mapf-pogema-final.csv.zst -o datasets/pogema_final.csv
+rsync -av datasets/pogema_final.csv \
+  USERNAME@htc-login.arc.ox.ac.uk:PROJECT_DIR/mapf_anytime/datasets/
+```
+
+On HTC, from the repository root with the setup above completed:
+
+```bash
+CONFIG=metacognitive_experiments/pogema_learned_rerun.json
+RUN=metacognitive_experiments/pogema_learned_rerun
+sbatch --clusters=htc --wait scripts/slurm/prepare_experiment.slurm "$CONFIG" "$RUN" && \
+  sbatch --array=0-41 scripts/slurm/experiment.slurm "$RUN"
+```
+
+The first submission trains the five survival and five quality models for
+each policy. The second runs the 42 experiment tasks using the original HTC
+settings. After all tasks finish, activate `.venv` with the modules loaded
+as above and run:
+
+```bash
+python scripts/run_experiment.py aggregate "$RUN"
+```
+
+Check for 12,600 rows and no missing tasks. From your own machine, retrieve
+the aggregate results:
+
+```bash
+rsync -av USERNAME@htc-login.arc.ox.ac.uk:PROJECT_DIR/mapf_anytime/metacognitive_experiments/pogema_learned_rerun/results.csv \
+  pogema_learned_rerun_results.csv
+```
+
 ## Notebooks - models
 
 These notebooks contain evaluations & training of the predictive models used for the system.
