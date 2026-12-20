@@ -108,7 +108,9 @@ CSV datasets are intentionally excluded from Git.
 An experiment specification selects the training dataset, evaluation instances,
 repetitions, metacognitive modules and budgets. The included example evaluates
 `learnable_fixed` (fixed LNS neighbourhood), `learnable` (learned LNS
-neighbourhood selection) and all three nonlearnable baselines on MovingAI.
+neighbourhood selection) and all four nonlearnable baselines on MovingAI.
+`lacam_equal_share` runs S1 only, with a timeout of the remaining budget
+divided by the remaining instance count, capped at 40 seconds.
 
 Run preparation, every task and aggregation locally as one pipeline:
 
@@ -121,14 +123,14 @@ python scripts/run_experiment.py prepare "$CONFIG" "$RUN" && \
 ```
 
 For Slurm, preparation prints the required array range. The included example
-produces 450 tasks (`0-449`). Submit the array asynchronously, then aggregate
+produces 540 tasks (`0-539`). Submit the array asynchronously, then aggregate
 once it has completed:
 
 ```bash
 CONFIG=metacognitive_experiments/example_movingai_experiment.json
 RUN=metacognitive_experiments/example_movingai_experiment
 python scripts/run_experiment.py prepare "$CONFIG" "$RUN"
-sbatch --array=0-449 scripts/slurm/experiment.slurm "$RUN"
+sbatch --array=0-539 scripts/slurm/experiment.slurm "$RUN"
 python scripts/run_experiment.py aggregate "$RUN"
 ```
 
@@ -142,6 +144,61 @@ The most important specification fields are:
 | `metacognitive_modules`     | Module specifications, each containing a `name`, optional training settings in `prepare`, and one or more parameter dictionaries in `runs`. |
 | `runs[].budget`             | Shared time budget for the complete sequence.                                                                                                    |
 | `runs[].early_stop_seconds` | Optional MAPF-LNS stagnation limit.                                                                                                              |
+
+### S1 equal-share baseline on Oxford ARC/HTC
+
+For this baseline, the only required release asset is
+`experiment_instances.tar.zst` from `data-v1` (approximately 244 MB).
+Download it and extract it from the repository root as described above.
+The training CSVs, saved models and existing system results are unnecessary.
+
+Transfer the source and extracted `datasets/` directory to your own ARC
+project directory. Exclude `.venv`, `build`, and `build-*` directories from
+rsync: the Python environment and native binaries must be built on ARC.
+
+For example, from a clean clone on your own machine after extracting the
+instance archive (replace `USERNAME` and `PROJECT_DIR`):
+
+```bash
+rsync -av --exclude='.git/' --exclude='.venv/' --exclude='build/' \
+  --exclude='build-*/' ./ \
+  USERNAME@htc-login.arc.ox.ac.uk:PROJECT_DIR/mapf_anytime/
+```
+
+On the HTC login node, from the transferred repository root:
+
+```bash
+module purge
+module --ignore_cache load Python/3.11.3-GCCcore-12.3.0
+module --ignore_cache load Boost/1.82.0-GCC-12.3.0
+module --ignore_cache load Eigen/3.4.0-GCCcore-12.3.0
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -e '.[build]' 'xgboost==3.2.0'
+scripts/build_native.sh "$PWD/.venv/bin/python"
+bash scripts/slurm/submit_equal_share.sh
+```
+
+The launcher prepares and checks both datasets before submitting two arrays of
+90 tasks (`0-89`), using the existing `experiment.slurm` wrapper (one CPU,
+8 GB, Cascade Lake, 12-hour wall-time limit, node-local input staging).
+Each dataset has 300 instances, 30 budgets and three repetitions, with the
+same instance order and seed as the original system experiments.
+The launcher prints both job IDs. Once both arrays finish, run:
+
+```bash
+for dataset in movingai pogema; do
+  python scripts/run_experiment.py aggregate \
+    "metacognitive_experiments/equal_share_arc/$dataset"
+done
+```
+
+Check that each aggregation reports 27,000 rows and no missing tasks. Keep
+the two `results.csv` files, which contain three repetitions of each budget.
+If an array has failed tasks, resubmit those indices using the existing plan,
+for example `sbatch --array=12,34 scripts/slurm/experiment.slurm
+metacognitive_experiments/equal_share_arc/movingai` (on one shell line).
 
 ## Notebooks - models
 

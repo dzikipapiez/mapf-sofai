@@ -27,7 +27,10 @@ from mapf_anytime.metacognitive.learnable import (
     prepare as prepare_learnable,
 )
 from mapf_anytime.metacognitive.lacam_lns import LaCAMLNSMetacognitiveModule
-from mapf_anytime.metacognitive.lacam_naive import LaCAMNaiveMetacognitiveModule
+from mapf_anytime.metacognitive.lacam_naive import (
+    LaCAMEqualShareMetacognitiveModule,
+    LaCAMNaiveMetacognitiveModule,
+)
 from mapf_anytime.metacognitive.naive_budget import NaiveBudgetMetacognitiveModule
 from mapf_anytime.problem import MapfProblem
 
@@ -195,6 +198,7 @@ def prepare(config_path: Path, experiment: Path) -> None:
         elif name in {
             "naive_budget",
             "lacam_naive",
+            "lacam_equal_share",
             "lacam_lns",
         }:
             pass
@@ -264,6 +268,7 @@ def run(
             "learnable_fixed": LearnableFixedMetacognitiveModule,
             "learnable": LearnableMetacognitiveModule,
             "lacam_naive": LaCAMNaiveMetacognitiveModule,
+            "lacam_equal_share": LaCAMEqualShareMetacognitiveModule,
             "lacam_lns": LaCAMLNSMetacognitiveModule,
             "naive_budget": NaiveBudgetMetacognitiveModule,
         }

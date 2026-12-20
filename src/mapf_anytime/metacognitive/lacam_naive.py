@@ -45,3 +45,15 @@ class LaCAMNaiveMetacognitiveModule:
     ) -> S2Request | None:
         del context, problem, features, solution
         return None
+
+
+class LaCAMEqualShareMetacognitiveModule(LaCAMNaiveMetacognitiveModule):
+    """Share the remaining budget equally, without solution refinement."""
+
+    def choose_s1(
+        self,
+        context: SequenceContext,
+        problem: MapfProblem,
+        features: FeatureSet,
+    ) -> S1Request:
+        return S1Request(min(40.0, self.remaining_seconds / context.instances_left))
