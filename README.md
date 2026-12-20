@@ -105,6 +105,9 @@ CSV datasets are intentionally excluded from Git.
 
 ## System experiments
 
+For Francesco's two follow-up experiments on HTC, see
+[Francesco_experiments_to_run.md](Francesco_experiments_to_run.md).
+
 An experiment specification selects the training dataset, evaluation instances,
 repetitions, metacognitive modules and budgets. The included example evaluates
 `learnable_fixed` (fixed LNS neighbourhood), `learnable` (learned LNS
