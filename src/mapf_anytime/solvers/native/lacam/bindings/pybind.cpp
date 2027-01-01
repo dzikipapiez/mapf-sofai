@@ -24,7 +24,8 @@ std::tuple<RawSolution, RawTrace, RawSolution> solve_with_trace_py(
     const std::vector<std::pair<int, int>>& goals,
     const double timeout,
     const bool anytime, const int seed, const double post_solution_seconds,
-    const int pibt_num, const bool parallel_pibt)
+    const int pibt_num, const bool parallel_pibt,
+    const double scatter_time_limit = -1, py::object timing = py::none())
 {
     if (pibt_num < 1)
         throw std::invalid_argument("pibt_num must be positive");
@@ -48,11 +49,18 @@ std::tuple<RawSolution, RawTrace, RawSolution> solve_with_trace_py(
     Planner::CHECKPOINTS_DURATION = 5000;
 
     auto deadline = Deadline(timeout * 1000);
+    ScatterStats stats;
+    deadline.precise = scatter_time_limit >= 0;
     RawTrace trace;
     Solution initial_solution;
     const auto solution =
         ::solve(instance, 0, &deadline, seed, &trace, &initial_solution,
-                post_solution_seconds * 1000);
+                post_solution_seconds * 1000, scatter_time_limit * 1000, &stats);
+    if (!timing.is_none()) {
+        timing["scatter_allowance_seconds"] = stats.allowance_ms / 1000;
+        timing["scatter_seconds"] = stats.elapsed_ms / 1000;
+        timing["scatter_deadline_reached"] = stats.expired;
+    }
     if (solution.empty() || !is_feasible_solution(instance, solution, 0))
         return {{}, {}, {}};
     return {
@@ -98,5 +106,7 @@ PYBIND11_MODULE(lacam, module)
         py::arg("anytime") = true, py::arg("seed") = 0,
         py::arg("post_solution_seconds") = -1,
         py::arg("pibt_num") = 1,
-        py::arg("parallel_pibt") = true);
+        py::arg("parallel_pibt") = true,
+        py::arg("scatter_time_limit") = -1,
+        py::arg("timing") = py::none());
 }

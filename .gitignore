@@ -39,3 +39,4 @@ metacognitive_experiments/*
 benchmark_runs/
 release_assets/
 results/
+!metacognitive_experiments/movingai_fixed_suo.json

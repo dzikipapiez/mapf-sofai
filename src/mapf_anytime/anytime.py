@@ -15,6 +15,8 @@ def run_sequence(
     problems: Iterable[MapfProblem],
     module_budget: float,
     hard_limit: float | None = None,
+    *,
+    scatter_time_limit: float | None = None,
 ) -> list[dict]:
     """Run one ordered sequence, reporting work to its metacognitive module."""
     ordered = list(problems)
@@ -30,6 +32,7 @@ def run_sequence(
             len(ordered) - position,
             hard_remaining,
             sequence_started,
+            scatter_time_limit,
         )
         rows.append(row)
     return rows
@@ -42,6 +45,7 @@ def _run_instance(
     instances_left: int,
     hard_remaining: float,
     sequence_started: float,
+    scatter_time_limit: float | None,
 ) -> tuple[dict, float]:
     instance_started = time.perf_counter()
     before = module.remaining_seconds
@@ -62,7 +66,9 @@ def _run_instance(
     s1_limit = min(max(0.0, s1_request.timeout), hard_remaining)
 
     if s1_limit > 0:
-        s1 = run_lacam(problem, LaCAMConfig(s1_limit, anytime=s1_request.anytime))
+        s1 = run_lacam(problem, LaCAMConfig(
+            s1_limit, anytime=s1_request.anytime, scatter_time_limit=scatter_time_limit
+        ))
         hard_remaining = max(0.0, hard_remaining - s1.wall_seconds)
         module.observe("s1", s1.wall_seconds)
     else:
@@ -138,6 +144,10 @@ def _run_instance(
         "s1_requested_seconds": s1_request.timeout,
         "s1_allocated_seconds": s1_limit,
         "s1_wall_seconds": s1.wall_seconds,
+        "s1_first_solution_seconds": s1.trace[0].seconds if s1.trace else None,
+        "s1_scatter_allowance_seconds": s1.scatter_allowance_seconds,
+        "s1_scatter_seconds": s1.scatter_seconds,
+        "s1_scatter_deadline_reached": s1.scatter_deadline_reached,
         "s1_status": s1.status,
         "s2_decision_seconds": s2_decision_seconds,
         "s2_requested_seconds": s2_request.timeout if s2_request else 0.0,

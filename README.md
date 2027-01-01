@@ -105,8 +105,9 @@ CSV datasets are intentionally excluded from Git.
 
 ## System experiments
 
-For Francesco's two follow-up experiments on HTC, see
-[Francesco_experiments_to_run.md](Francesco_experiments_to_run.md).
+See [Francesco experiment 2](Francesco_instructions_2.md) for the fixed-SUO
+MovingAI rerun and [the original HTC instructions](Francesco_experiments_to_run.md)
+for the earlier follow-up experiments.
 
 An experiment specification selects the training dataset, evaluation instances,
 repetitions, metacognitive modules and budgets. The included example evaluates

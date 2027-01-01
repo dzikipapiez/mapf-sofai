@@ -302,13 +302,28 @@ void Planner::set_scatter()
 {
   if (!FLG_SCATTER) return;
   info(1, verbose, deadline, "start computing SUO");
-  auto scatter_deadline =
-      Deadline(deadline == nullptr
-                   ? INT_MAX
-                   : (deadline->time_limit_ms - elapsed_ms(deadline)) / 2);
+  auto scatter_deadline = Deadline();
+  if (scatter_limit_ms < 0) {
+    scatter_stats.allowance_ms = deadline == nullptr
+        ? INT_MAX : (deadline->time_limit_ms - elapsed_ms(deadline)) / 2;
+  } else {
+    scatter_deadline.precise = true;
+    // Anchor both cutoffs to the same clock, including time spent on setup.
+    const auto remaining = deadline == nullptr ? double(INT_MAX)
+        : deadline->time_limit_ms - std::chrono::duration<double, std::milli>(
+              scatter_deadline.t_s - deadline->t_s).count();
+    scatter_stats.allowance_ms = std::max(0.0, std::min(remaining, scatter_limit_ms));
+    if (scatter_stats.allowance_ms == 0) {
+      scatter_stats.expired = true;
+      return;
+    }
+  }
+  scatter_deadline.time_limit_ms = scatter_stats.allowance_ms;
   auto margin = SCATTER_MARGIN < 0 ? get_random_int(MT, 0, 30) : SCATTER_MARGIN;
   scatter = new Scatter(ins, D, &scatter_deadline, 3, verbose - 4, margin);
   scatter->construct();
+  scatter_stats.elapsed_ms = scatter_deadline.elapsed_ns() / 1e6;
+  scatter_stats.expired = is_expired(&scatter_deadline);
   info(1, verbose, deadline, "finish computing SUO",
        ", collision count: ", scatter->CT.collision_cnt,
        ", scatter margin: ", scatter->cost_margin,

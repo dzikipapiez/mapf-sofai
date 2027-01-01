@@ -27,6 +27,12 @@
 #include "translator.hpp"
 #include "utils.hpp"
 
+struct ScatterStats {
+  double allowance_ms = 0;
+  double elapsed_ms = 0;
+  bool expired = false;
+};
+
 struct Planner {
   const Instance *ins;
   Deadline *deadline;
@@ -47,6 +53,8 @@ struct Planner {
 
   // scatter (SUO)
   Scatter *scatter;
+  double scatter_limit_ms = -1;  // negative retains the original half-time rule
+  ScatterStats scatter_stats;
 
   // configuration generator
   std::vector<PIBT *> pibts;

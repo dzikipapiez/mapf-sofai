@@ -123,6 +123,9 @@ def prepare(config_path: Path, experiment: Path) -> None:
     config_path = config_path.resolve()
     config = json.loads(config_path.read_text(encoding="utf-8"))
     root = config_path.parent
+    limit = config.get("scatter_time_limit")
+    if limit is not None and (not math.isfinite(limit) or limit <= 0):
+        raise ValueError("scatter_time_limit must be positive and finite")
     experiment.mkdir(parents=True, exist_ok=True)
 
     manifests = read_manifest_list(root / config["instance_list"])
@@ -160,7 +163,16 @@ def prepare(config_path: Path, experiment: Path) -> None:
         name = specification["name"]
         options = specification.get("prepare", {})
         model_dir = experiment / "models" / name
-        if name in LEARNED_MODULES:
+        if name in LEARNED_MODULES and "pretrained" in specification:
+            if options:
+                raise ValueError("Use either pretrained or prepare for a learned module")
+            source = (root / specification["pretrained"]).resolve()
+            require_excluded_instances(evaluation_ids, source / "instance_split.csv")
+            loader = (LearnableFixedMetacognitiveModule if name == "learnable_fixed"
+                      else LearnableMetacognitiveModule)
+            loader.load(source)
+            shutil.copytree(source, model_dir)
+        elif name in LEARNED_MODULES:
             dataset_value = options.get("dataset", config.get("dataset"))
             if dataset_value is None:
                 raise ValueError(
@@ -299,7 +311,10 @@ def run(
         ]
         problems = stage_problems(problems, local_input_dir)
         started = time.perf_counter()
-        rows = run_sequence(module, problems, module_budget, hard_limit)
+        options = {}
+        if "scatter_time_limit" in plan.get("config", {}):
+            options["scatter_time_limit"] = plan["config"]["scatter_time_limit"]
+        rows = run_sequence(module, problems, module_budget, hard_limit, **options)
         wall_seconds = time.perf_counter() - started
         result = {
             **task,
@@ -342,6 +357,16 @@ def aggregate(experiment: Path) -> None:
                     record[name] = json.dumps(value, separators=(",", ":"))
             records.append(record)
 
+    if plan.get("config", {}).get("scatter_time_limit") is not None:
+        if missing:
+            raise RuntimeError(f"Missing tasks: {', '.join(map(str, missing))}")
+        expected = sum(len(plan["sequences"][str(t["repetition"])]) for t in plan["tasks"])
+        if len(records) != expected:
+            raise RuntimeError(f"Expected {expected} rows, found {len(records)}")
+        failed = sorted({r["task"] for r in records if r["error"] or
+                         (r["s1_status"] != "skipped" and r["s1_scatter_seconds"] is None)})
+        if failed:
+            raise RuntimeError(f"Solver errors or missing timing in tasks: {failed}")
     if not records:
         raise ValueError("No completed tasks to aggregate")
     destination = experiment / "results.csv"

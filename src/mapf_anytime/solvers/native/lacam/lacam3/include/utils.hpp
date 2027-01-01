@@ -29,6 +29,7 @@ using Time = std::chrono::steady_clock;
 struct Deadline {
   const Time::time_point t_s;
   double time_limit_ms;
+  bool precise = false;  // opt in for fixed SUO experiments
 
   Deadline(double _time_limit_ms = 0);
   double elapsed_ms() const;

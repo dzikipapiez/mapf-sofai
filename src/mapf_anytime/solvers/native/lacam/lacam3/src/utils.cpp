@@ -40,6 +40,8 @@ double elapsed_ns(const Deadline *deadline)
 bool is_expired(const Deadline *deadline)
 {
   if (deadline == nullptr) return false;
+  if (deadline->precise)
+    return deadline->elapsed_ns() >= deadline->time_limit_ms * 1e6;
   return deadline->elapsed_ms() > deadline->time_limit_ms;
 }
 

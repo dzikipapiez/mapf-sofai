@@ -23,6 +23,7 @@ class LaCAMConfig:
     post_solution_seconds: float | None = None
     pibt_num: int = 1
     parallel_pibt: bool = True
+    scatter_time_limit: float | None = None
 
 
 @dataclass
@@ -33,6 +34,9 @@ class LaCAMResult:
     error: str | None = None
     trace: list[TracePoint] = field(default_factory=list)
     initial_solution: MapfSolution | None = None
+    scatter_allowance_seconds: float | None = None
+    scatter_seconds: float | None = None
+    scatter_deadline_reached: bool | None = None
 
 
 def run_lacam(problem: MapfProblem, config: LaCAMConfig) -> LaCAMResult:
@@ -47,6 +51,10 @@ def run_lacam(problem: MapfProblem, config: LaCAMConfig) -> LaCAMResult:
             raise ValueError(
                 "post_solution_seconds requires anytime=True and must be positive"
             )
+    limit = config.scatter_time_limit
+    if limit is not None and (not math.isfinite(limit) or limit <= 0):
+        raise ValueError("scatter_time_limit must be positive and finite")
+    timing = {}
     started = time.perf_counter()
     try:
         data = problem.map()
@@ -62,12 +70,15 @@ def run_lacam(problem: MapfProblem, config: LaCAMConfig) -> LaCAMResult:
             config.post_solution_seconds or -1,
             config.pibt_num,
             config.parallel_pibt,
+            scatter_time_limit=-1 if limit is None else limit,
+            timing=timing,
         )
         if not raw:
             return LaCAMResult(
                 "no_solution",
                 time.perf_counter() - started,
                 trace=[TracePoint(ms / 1000, soc) for ms, soc in trace],
+                **timing,
             )
         solution = MapfSolution.from_raw(
             [[(column, row) for row, column in path] for path in raw]
@@ -81,6 +92,7 @@ def run_lacam(problem: MapfProblem, config: LaCAMConfig) -> LaCAMResult:
             solution,
             trace=[TracePoint(ms / 1000, soc) for ms, soc in trace],
             initial_solution=initial_solution,
+            **timing,
         )
     except Exception as error:
         return LaCAMResult(
